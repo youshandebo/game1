@@ -3,72 +3,82 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#151a1d">
+  <meta name="theme-color" content="#0b141c">
   <meta name="description" content="文明时代：烽火。一款为手机浏览器重新设计的轻量即时战略沙盒游戏。从一方疆土，走向一个时代。">
   <title>文明时代：烽火 · 星海征途</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="assets/fonts.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="interface.css">
-<link rel="stylesheet" href="screen.css"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%2330473b'/%3E%3Ctext x='4' y='34' fill='%23dfc58e' font-size='28'%3E文%3C/text%3E%3C/svg%3E"></head>
+  <link rel="stylesheet" href="screen.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%230b141c'/%3E%3Ctext x='4' y='34' fill='%23e8c56a' font-size='28'%3E文%3C/text%3E%3C/svg%3E">
+</head>
 <body>
-  <div class="desktop-frame" id="desktopFrame">
-    <aside class="desktop-rail">
-      <button class="rail-logo" aria-label="文明时代"><span class="brand-mark">文<span>明</span></span></button>
-      <nav class="rail-nav" id="railNav">
-        <button class="active" data-view="map" aria-label="地图">地图</button>
-        <button data-view="nation" aria-label="国家">政略</button>
-        <button data-view="diplomacy" aria-label="外交">纵横</button>
-        <button data-view="reports" aria-label="战报">卷宗</button>
-      </nav>
-      <div class="rail-bottom"><span>F·I</span><button id="settingsDesktop" aria-label="设置">⚙</button></div>
-    </aside>
-    <section class="game-column">
-      <header class="topbar" id="topbar">
-        <div class="mobile-brand"><span class="brand-mark">文<span>明</span></span><span class="mobile-brand-title">烽火</span></div>
-        <div class="turn-display"><span class="turn-overline" id="turnOverline">帝国历 · 第 1 年</span><strong id="turnTitle">第一章，<em>崛起</em></strong></div>
-        <div class="header-actions">
-          <button class="icon-button" id="pauseBtn" aria-label="暂停与存档"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
-          <button class="icon-button" id="helpBtn" aria-label="玩法指南"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M10 9a2 2 0 0 1 4 0c0 2-2 2-2 4M12 16h.01"/></svg></button>
-        </div>
-      </header>
-      <section class="resource-bar" id="resourceBar">
-        <div class="nation-identity"><span class="nation-flag" id="nationFlag">F</span><div><strong id="playerNationName">法兰西</strong><span id="nationStatus">共和国 · 中立</span></div></div>
-        <div class="resource army-resource"><strong id="armyValue">0</strong><span>总驻军</span></div>
-        <div class="resource province-resource"><strong id="provinceCountValue">0</strong><span>省份</span></div>
-        <div class="resource"><svg viewBox="0 0 24 24"><path d="M4 10h16v8H4zM3 10l9-6 9 6M7 15h10M12 8v2"/></svg><div><strong id="goldValue">2,480</strong><span id="incomeValue" class="positive">+186 / 日</span></div></div>
-        <button class="resource people-resource" id="populationBtn"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="2.5"/><path d="M5 17v-3a4 4 0 0 1 8 0v3M16 6v6M19 9h-6"/></svg><div><strong id="populationValue">1,208</strong><span>可动员人口</span></div></button>
-      </section>
-      <main class="map-main" id="mapMain">
-        <div class="map-caption"><span class="live-dot"></span><span id="scenarioLabel">欧洲 · 1936 架空剧本</span><button id="mapInfoBtn" aria-label="地图信息">ⓘ</button><button id="newSeedBtn" title="用新种子建立一张随机地图">换一张地图</button></div>
-        <div class="map-materials" id="mapMaterials"><button data-map="political" class="active">政区</button><button data-map="army">军势</button><button data-map="terrain">风土</button></div>
-        <div class="map-viewport" id="mapViewport">
-          <svg id="mapSvg" viewBox="0 0 1300 950" role="img" aria-label="战略地图" preserveAspectRatio="xMidYMid meet">            <defs>
-              <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".09"/></feComponentTransfer><feBlend in="SourceGraphic" mode="soft-light"/></filter>
-              <pattern id="oceanLines" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M-5 18 Q4 12 13 18T31 18T49 18" fill="none" stroke="#d7cdb7" stroke-opacity=".12" stroke-width=".65"/></pattern>
-              <pattern id="dangerHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="7" stroke="#a74339" stroke-width="1.6" stroke-opacity=".48"/></pattern>
-            </defs>
-            <g id="mapZoom"><g id="ocean"></g><g id="provinces"></g><g id="provinceEffects" pointer-events="none"></g><g id="provinceLabels" pointer-events="none"></g></g>
-          </svg>
-          <div class="map-theme-controls"><button id="mapModeBtn">昼</button><button id="centerPlayerBtn" aria-label="回到国家首都">⌖</button></div>
-          <div class="map-vignette"></div>
-          <div class="map-controls"><button id="zoomIn" aria-label="放大">+</button><button id="zoomOut" aria-label="缩小">−</button><button id="zoomReset" aria-label="回到全景">◎</button></div>
-          <div class="map-legend" id="mapLegend"><span><i class="own"></i>我方</span><span><i class="other"></i>视野内势力</span></div>
-          <div class="map-notice" id="mapNotice"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span>选择一个省份，开始你的时代</span></div>
-          <div class="map-floating-actions"><button id="overviewBtn">外交</button><button id="journalBtn"><span id="journalDot"></span>战报</button></div>
-        </div>
-        <section class="selection-sheet" id="selectionSheet" aria-live="polite">
-          <div class="selection-placeholder" id="selectionPlaceholder"><div class="selection-placeholder-copy"><span class="eyebrow">即时战略 · 随时下令</span><strong>疆域不只是地图，<br>更是你的每一步选择。</strong></div><span class="province-count">03<span> / 12 省</span></span></div>
-          <div id="selectionContent" hidden>
-            <div class="province-title-row"><div><span class="province-kicker" id="provinceKicker">我方领土 · 平原</span><h1 id="provinceName">法兰西</h1></div><div class="province-stats"><span>人口 <b id="provincePopulation"></b></span><span>收益 <b id="provinceIncome"></b></span></div></div>
-            <div class="army-and-actions"><div class="army-counter"><span>驻军</span><strong id="provinceArmy">60</strong><small id="armyHint">已就绪 · 可调动</small></div><div class="action-row"><button class="secondary-action" id="recruitBtn"><span>+</span>征兵</button><button class="secondary-action" id="developBtn"><span>⌂</span>建设</button><button class="primary-action" id="moveBtn">调动<svg viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg></button></div></div>
-            <p class="selection-hint" id="selectionHint">选择己方省份，再点击相邻省份进行调动。越过国界将进入战争。</p>
-          </div>
-        </section>
-        <div class="end-turn-row realtime-controls" id="endTurnRow"><button class="policy-button" id="policyBtn"><svg viewBox="0 0 24 24"><path d="M5 4v16h14V4H5ZM9 8h6M9 12h6M9 16h3"/></svg><span>政略</span></button><div class="ap-indicator"><span id="realtimeStatus">世界正在演进</span><div id="jobSummary" class="job-summary">随时下达指令</div></div><div class="speed-controls" aria-label="时间速度"><button id="realtimePause" aria-label="暂停或继续">暂停</button><button data-speed="1" class="active">1×</button><button data-speed="2">2×</button><button data-speed="3">3×</button></div></div>
-      </main>
-      <nav class="mobile-bottom-nav" id="mobileNav"><button class="active" data-view="map"><svg viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6ZM9 3v15M15 6v15"/></svg><span>地图</span></button><button data-view="nation"><svg viewBox="0 0 24 24"><path d="M4 8h16M7 8v10M12 8v10M17 8v10M3 20h18M3 8l9-5 9 5"/></svg><span>政略</span></button><button data-view="diplomacy"><svg viewBox="0 0 24 24"><path d="m10 14 3 3M7 17l-3-3 7-7 3 3M13 14l7-7M15 4l3 3 2-2 2 2-2 2-4-4"/></svg><span>纵横</span></button><button data-view="reports"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6V3ZM9 7h6M9 11h6M9 15h4"/></svg><span>卷宗</span><i id="reportBadge"></i></button></nav>
+  <div class="stage" id="stage">
+    <div class="map-viewport" id="mapViewport">
+      <svg id="mapSvg" viewBox="0 0 1500 1000" role="img" aria-label="战略地图" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <pattern id="seaWaves" width="46" height="26" patternUnits="userSpaceOnUse"><path d="M2 14q10-7 20 0t20 0" fill="none" stroke="#9fc4d8" stroke-opacity=".08" stroke-width="1"/></pattern>
+        </defs>
+        <g id="mapZoom">
+          <g id="ocean"></g>
+          <g id="provinces"></g>
+          <g id="provinceBorders" pointer-events="none"></g>
+          <g id="intelMask" pointer-events="none"></g>
+          <g id="nationBorders" pointer-events="none"></g>
+          <g id="provinceEffects" pointer-events="none"></g>
+          <g id="movementLayer" pointer-events="none"></g>
+        </g>
+      </svg>
+      <div class="map-tools" id="mapTools">
+        <div class="map-modes" id="mapMaterials" aria-label="地图模式"><button data-map="political" class="active">政区</button><button data-map="army">军势</button><button data-map="terrain">风土</button></div>
+        <div class="map-zoom"><button id="zoomIn" aria-label="放大">+</button><button id="zoomOut" aria-label="缩小">−</button><button id="zoomReset" aria-label="回到全景">◎</button><button id="centerPlayerBtn" aria-label="回到首都">⌖</button></div>
+      </div>
+    </div>
+
+    <div class="hud-layer" id="hudTop">
+    <section class="hud hud-tl" id="hudResources" aria-label="国家概览">
+      <button class="hud-nation" id="nationChip" aria-label="复制世界种子"><i id="nationFlag">F</i><span><strong id="playerNationName">—</strong><small id="nationSeed">—</small></span></button>
+      <div class="hud-stats">
+        <div class="hud-stat"><strong id="goldValue">0</strong><span id="incomeValue" class="positive">+0 / 日</span></div>
+        <div class="hud-stat"><strong id="armyValue">0</strong><span id="armyLabel">驻军</span></div>
+        <div class="hud-stat"><strong id="provinceCountValue">0</strong><span>省份</span></div>
+        <div class="hud-stat"><strong id="populationValue">0</strong><span>可动员</span></div>
+      </div>
     </section>
-    <section class="desktop-inspector" id="inspector"><div class="panel-empty" id="inspectorEmpty"><span class="eyebrow">大战略，小世界</span><h1>步步为营。<br>天下为局。</h1><p>你的帝国不在远方，<br>就在下一次决定里。</p></div></section>
+
+    <section class="hud hud-tr" id="hudTime" aria-label="时间与指令">
+      <div class="hud-clock"><strong id="dateLabel">—</strong><small id="seasonLabel">—</small></div>
+      <div class="speed-controls" aria-label="时间速度"><button id="realtimePause" aria-label="暂停或继续">暂停</button><button data-speed="1" class="active">1×</button><button data-speed="2">2×</button><button data-speed="3">3×</button></div>
+      <nav class="hud-nav" aria-label="面板"><button data-view="nation">政略</button><button data-view="diplomacy">外交</button><button data-view="reports">战报<i id="journalDot"></i></button><button id="settingsBtn" aria-label="设置">⚙</button><button id="helpBtn" aria-label="玩法指南">?</button></nav>
+      <div class="hud-jobs" id="jobSummary">随时下达指令</div>
+    </section>
+    </div>
+
+    <div class="hud-layer" id="hudBottom">
+    <section class="hud hud-bl" id="provinceCard" aria-live="polite">
+      <div id="cardEmpty">
+        <strong>选择一个省份</strong>
+        <p>点击地图查看情报；选中我方省份即可在右下角下令。</p>
+        <div class="card-actions"><button id="newSeedBtn">换一张地图</button><button id="mapInfoBtn">地图信息</button></div>
+      </div>
+      <div id="cardBody" hidden>
+        <span class="card-kicker" id="provinceKicker">—</span>
+        <h2 id="provinceName">—</h2>
+        <dl class="card-stats">
+          <div><dt>驻军</dt><dd id="provinceArmy">—</dd></div>
+          <div><dt>人口</dt><dd id="provincePopulation">—</dd></div>
+          <div><dt>收益</dt><dd id="provinceIncome">—</dd></div>
+          <div><dt>城防</dt><dd id="provinceWall">—</dd></div>
+        </dl>
+        <p class="card-hint" id="provinceHint"></p>
+      </div>
+    </section>
+
+    <section class="hud hud-br" id="commandDock" aria-label="快捷调兵"></section>
+    </div>
+
+    <aside class="drawer" id="drawerHost" hidden></aside>
   </div>
 
   <section class="welcome-screen" id="welcomeScreen">
@@ -77,8 +87,6 @@
     <div class="welcome-center"><span class="welcome-eyebrow"><i></i>一部属于你的历史<i></i></span><h1>文明时代<small>文明的兴衰，取决于你的每一次抉择</small></h1><div class="title-stamp">烽火<span>Ⅰ</span></div></div>
     <div class="welcome-content"><p class="welcome-intro">从一方疆土，到一个时代。</p><div class="scenario-tag"><span>随机</span><i></i><span>新大陆</span><span class="difficulty-tag">适合新手</span></div><button class="start-button" id="startBtn"><span><span>继续征途</span><small id="continueLabel">开启新征途</small></span><svg viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg></button><button class="new-game-button" id="newGameBtn">选择新旅程</button><div class="welcome-footer"><span>文明时代：烽火 · 1.0</span><div><button id="welcomeAbout">关于本作</button><i></i><button id="welcomeCommunity">社区</button><i></i><button id="welcomeHelp">新手指南</button></div></div></div>
   </section>
-  <div class="panel-host" id="panelHost" hidden></div>
-  <div class="global-time-controls" id="globalTimeControls"><button id="globalPause">暂停</button><span id="globalJobSummary"></span><button id="globalMap">返回地图</button></div>
   <div class="modal-layer" id="modalLayer" hidden><div id="modalContent"></div></div>
   <div class="toast-host" id="toastHost" aria-live="polite"></div>
   <script type="module" src="js/app.js"></script>

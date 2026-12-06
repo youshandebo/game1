@@ -2,14 +2,15 @@ import * as E from './engine.js';
 import {NATION_LORE} from './content.js';
 import {generateWorld,randomSeed,describeWorld,createRng} from './world.js';
 import {createNewGameMenu} from './newgame.js';
-import {displayMode,mapOverlay,mapDynamics,provinceVisibility,visibilityFill} from './render.js';
+import {mapOverlay,mapDynamics,provinceVisibility,visibilityFill,staticLayers,nationBorders} from './render.js';
 import {seasonOf} from './seasons.js';
-let paused=false,lastLoop=0,lastRender=0,lastPanel=0,lastHintSignature='';
-import {createOcean} from './visual.js';
+let paused=false,lastRender=0,paintSig='',borderSig='',dockSig='',mapBound=false,dockPointer=false,dockDirty=false;
+const PRESETS=[['10','10'],['third','1/3'],['half','一半'],['all','全军']];
+let dockPreset=localStorage.getItem('civ-fire-dock')||'half';
+if(!PRESETS.some(p=>p[0]===dockPreset))dockPreset='half';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let game=null,settings=loadSettings(),currentView='map',reportTab='journal',mapReady=false,zoom=1,panX=0,panY=0,busy=false,pointerStart=null,tutorialStep=0;
-$('#helpBtn').style.display='grid';
+let game=null,settings=loadSettings(),currentView='map',reportTab='journal',mapReady=false,zoom=1,panX=0,panY=0,busy=false,pointerStart=null;
 function loadSettings(){try{return JSON.parse(localStorage.getItem('civ-fire-settings'))||{sound:false,reducedMotion:false}}catch{return {sound:false,reducedMotion:false}}}
 function toast(text,type=''){const t=document.createElement('div');t.className='toast '+type;t.textContent=text;$('#toastHost').append(t);setTimeout(()=>t.remove(),3300);}
 function closeModal(){ $('#modalLayer').hidden=true;$('#modalContent').innerHTML=''; }
@@ -19,156 +20,173 @@ function modal(html,className=''){
  $('#modalContent').querySelectorAll('[data-close]').forEach(x=>x.onclick=closeModal);
  return $('#modalContent');
 }
+function provinceEl(id){return $(`#provinces [data-id="${id}"]`)}
+function shadeEl(id){return $(`#intelMask [data-id="${id}"]`)}
 function initMap(){
- const svg=$('#mapSvg'),provinces=$('#provinces');
- $('#ocean').innerHTML=`<path class="ocean-fill" d="M-100 -100H1500V1300H-100Z"/><path class="ocean-line" d="M-100 -100H1500V1300H-100Z"/>${createOcean(game)}`;
- const ns='http://www.w3.org/2000/svg';
- svg.setAttribute('viewBox',`${game.map.startX||0} ${game.map.startY||0} ${game.map.width||1300} ${game.map.height||950}`);
+ const svg=$('#mapSvg'),provinces=$('#provinces'),mask=$('#intelMask'),ns='http://www.w3.org/2000/svg',m=game.map;
+ const sx=m.startX||0,sy=m.startY||0,w=m.width||1300,h=m.height||950;
+ svg.setAttribute('viewBox',`${sx} ${sy} ${w} ${h}`);
  svg.setAttribute('preserveAspectRatio','xMidYMid meet');
- $('#mapViewport').classList.toggle('fantasy-map',game.map.type==='fantasy');
- game.map.provinces.forEach(p=>{
-  const el=document.createElementNS(ns,'path');el.setAttribute('d',p.path);el.setAttribute('class','province-fill');el.dataset.id=p.id;el.setAttribute('tabindex','0');el.setAttribute('role','button');el.setAttribute('aria-label',`${p.name}，驻军 ${E.visibleArmy(game,p)??'未知'}`);provinces.append(el);
+ const sea=`M${sx-260} ${sy-260}h${w+520}v${h+520}h-${w+520}Z`,layers=staticLayers(m);
+ $('#ocean').innerHTML=`<path class="ocean-fill" d="${sea}"/><path class="ocean-waves" d="${sea}" fill="url(#seaWaves)"/><path class="coast-glow" d="${layers.coast}"/>`;
+ $('#provinceBorders').innerHTML=`<path class="province-border" d="${layers.borders}"/><g class="terrain-marks">${layers.terrain}</g>`;
+ m.provinces.forEach(p=>{
+  const el=document.createElementNS(ns,'path');el.setAttribute('d',p.path);el.setAttribute('class','province-fill');el.dataset.id=p.id;el.setAttribute('tabindex','0');el.setAttribute('role','button');provinces.append(el);
+  const shade=document.createElementNS(ns,'path');shade.setAttribute('d',p.path);shade.setAttribute('class','intel-shade');shade.dataset.id=p.id;mask.append(shade);
  });
- provinces.addEventListener('click',e=>{const p=e.target.closest('[data-id]');if(p&&!pointerMoved)handleProvince(+p.dataset.id);});
- svg.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-id]')){e.preventDefault();handleProvince(+e.target.dataset.id)}});
- setupPanZoom();mapReady=true;if(game.map.type==='fantasy')focusCapital();renderMap();
+ if(!mapBound){mapBound=true;
+  provinces.addEventListener('click',e=>{const t=e.target.closest('[data-id]');if(t&&!pointerMoved)handleProvince(+t.dataset.id);});
+  svg.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-id]')){e.preventDefault();handleProvince(+e.target.dataset.id)}});
+  setupPanZoom();
+ }
+ paintSig='';borderSig='';dockSig='';paintProvinces();
+ mapReady=true;if(m.type==='fantasy')requestAnimationFrame(()=>{if(game&&mapReady)focusCapital()});renderMap();
 }
-function provincePaths(g){
- const by={};for(const p of g.map.provinces){(by[p.owner]??=[]).push(p);}return by;
+function paintProvinces(){
+ const sig=`${game.displayMode||'political'}|${game.map.provinces.map(p=>p.owner).join(',')}|${(game.visibleIds||[]).length}`;
+ if(sig===paintSig)return;paintSig=sig;
+ game.map.provinces.forEach(p=>{const el=provinceEl(p.id);if(el)el.style.fill=visibilityFill(game,p);});
+ const nb=nationBorders(game);
+ if(nb.signature!==borderSig){borderSig=nb.signature;$('#nationBorders').innerHTML=`<path class="nation-border-glow" d="${nb.d}"/><path class="nation-border" d="${nb.d}"/>`;}
 }
 function renderMap(){
  if(!mapReady||!game)return;
- if(!$('#movementLayer'))$('#mapZoom').insertAdjacentHTML('beforeend','<g id="movementLayer"></g>');
+ paintProvinces();
+ const sel=game.selected===null?null:game.map.provinces[game.selected],own=!!sel&&sel.owner===game.player;
+ const tg=own?new Map(E.targets(game,sel.id).map(t=>[t.id,t])):new Map();
  game.map.provinces.forEach(p=>{
-  const n=game.nations[p.owner],el=$('#provinces').querySelector(`[data-id="${p.id}"]`);
-  el.style.fill=visibilityFill(game,p);el.classList.toggle('hidden-fog',provinceVisibility(game,p)==='hidden');el.classList.toggle('memory-fog',provinceVisibility(game,p)==='memory');
+  const el=provinceEl(p.id);if(!el)return;
+  const known=provinceVisibility(game,p)==='visible',t=tg.get(p.id),shade=shadeEl(p.id);
   el.classList.toggle('selected',game.selected===p.id);
-  el.classList.toggle('move-target',game.moveMode&&game.selected!==null&&game.map.provinces[game.selected].owner===game.player&&game.map.provinces[game.selected].neighbors.includes(p.id)&&p.owner===game.player);
-  el.classList.toggle('battle-target',game.selected!==null&&game.map.provinces[game.selected].owner===game.player&&game.map.provinces[game.selected].neighbors.includes(p.id)&&E.atWar(game,game.player,p.owner));
-  el.classList.toggle('uneasy',p.unrest&&p.owner===game.player);
-  const badge=$('#provinceEffects').querySelector(`.province-marker[data-id="${p.id}"]`);
-  if(badge){badge.classList.toggle('selected',game.selected===p.id);badge.querySelector('.province-army').textContent=E.visibleArmy(game,p)??'';}
-  el.setAttribute('aria-label',provinceVisibility(game,p)==='hidden'?'尚未侦察，驻军未知':`${p.name}，${p.owner===game.player?'我方属地':n?.name||p.nation}，驻军 ${E.visibleArmy(game,p)}`);
+  el.classList.toggle('intel-dim',!known);
+  el.classList.toggle('move-target',t?.kind==='reinforce');
+  el.classList.toggle('battle-target',t?.kind==='wild'||t?.kind==='war');
+  el.classList.toggle('blocked-target',t?.kind==='blocked');
+  el.classList.toggle('uneasy',!!p.unrest&&p.owner===game.player);
+  if(shade)shade.classList.toggle('on',!known);
+  el.setAttribute('aria-label',`${p.name}，${p.owner===game.player?'我方属地':game.nations[p.owner]?.name||p.nation}，驻军 ${known?Math.floor(p.army):'情报不足'}`);
  });
- $('#journalDot').style.display=game.logs.length&&game.turn>1?'inline-block':'none';
  $('#provinceEffects').innerHTML=mapOverlay(game);
- $('#scenarioLabel').textContent=describeWorld(game.map);
- $('#movementLayer').outerHTML=mapDynamics(game);
+ const cur=$('#movementLayer'),md=mapDynamics(game);
+ if(cur)cur.outerHTML=md;else $('#mapZoom').insertAdjacentHTML('beforeend',md);
+ $('#journalDot').style.display=game.logs.length&&game.turn>1?'inline-block':'none';
 }
 function render(){
  if(!game)return;
  if(!mapReady)initMap();
  const faction=game.nations[game.player];
  if(!faction?.alive){showGameOver();return;}
- const stats=E.playerStats(game),income=stats.income;document.body.classList.add('compact-map-ui');
- const year=game.year-(game.map.startYear||1936)+2;
- $('#turnOverline').textContent=`${E.dateLabel(game)} · ${Math.floor(game.day)} 天`;
- $('#turnTitle').innerHTML=`<em>${seasonOf(game).icon} · ${seasonOf(game).name}</em>`;
+ const stats=E.playerStats(game),income=stats.income;
+ $('#dateLabel').textContent=E.dateLabel(game);
+ $('#seasonLabel').textContent=`${seasonOf(game).icon} · ${seasonOf(game).name} · 第 ${Math.floor(game.day)} 天`;
  $('#playerNationName').textContent=faction.name;
- $('#nationStatus').textContent=game.map.type==='fantasy'?`${game.map.seed} · 种子`:`1936 · 欧洲`;
- $('#nationStatus').title='点击复制种子号';$('#nationStatus').setAttribute('role','button');$('#nationStatus').setAttribute('tabindex','0');$('#nationStatus').setAttribute('aria-label',`世界种子 ${game.map.seed||'1936'}，点击复制`);$('#nationStatus').style.cursor='pointer';$('#nationStatus').onclick=copySeed;$('#nationStatus').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();copySeed();}};
+ $('#nationSeed').textContent=game.map.type==='fantasy'?`种子 ${game.map.seed}`:'欧洲 · 1936';
  $('#nationFlag').textContent=faction.name.slice(0,1);$('#nationFlag').style.background=faction.color;
  $('#goldValue').textContent=Math.floor(faction.gold).toLocaleString('zh-CN');$('#incomeValue').textContent=`${income.net>=0?'+':''}${income.net} / 日`;
  $('#incomeValue').className=income.net>=0?'positive':'';
- $('#populationValue').textContent=Math.floor(stats.population).toLocaleString('zh-CN');updateArmyHud(game);$('#provinceCountValue').textContent=stats.provinces;
- $$('.province-count').forEach(el=>el.innerHTML=`${String(stats.provinces).padStart(2,'0')}<span> / ${game.map.provinces.length} 省</span>`);
- renderMap();renderSelection();renderActions();
+ $('#populationValue').textContent=Math.floor(stats.population).toLocaleString('zh-CN');updateArmyHud();$('#provinceCountValue').textContent=stats.provinces;
+ renderMap();renderCard();renderDock();renderActions();
  const v=E.victoryProgress(game);
  if(v.percent>=100&&!game.victoryShown){game.victoryShown=true;E.achievement(game,'conqueror');E.save(game);showVictory();}
- const palettes={1:'#c7bea4',2:'#c6bda1',3:'#cbbda2',4:'#bfbca7'};$('#mapViewport').style.background=palettes[(game.turn-1)%4+1];
- if(currentView==='nation')renderNationPane();
- if(currentView==='diplomacy')renderDiplomacy();
- if(currentView==='reports')renderReports();
+ if(!$('#drawerHost').hidden){if(currentView==='nation')renderNationPane();if(currentView==='diplomacy')renderDiplomacy();if(currentView==='reports')renderReports();}
 }
 function canViewProvince(p){return p.owner===game.player||game.visibleIds.includes(p.id);}
-function updateArmyHud(g){const a=E.playerArmyStats(g);$('#armyValue').textContent=a.garrison;$('#armyValue').parentElement.querySelector('span').textContent=a.moving?`驻军 · ${a.moving} 行军`:'驻军';}
-function renderSelection(){
+function updateArmyHud(){const a=E.playerArmyStats(game);$('#armyValue').textContent=a.garrison.toLocaleString('zh-CN');$('#armyLabel').textContent=a.moving?`驻军 · ${a.moving} 行军`:'驻军';}
+function renderCard(){
  const p=game.selected===null?null:game.map.provinces[game.selected];
- $('#selectionPlaceholder').hidden=!!p;$('#selectionContent').hidden=!p;
- $('#mapNotice').style.opacity=p?'0':'1';
- if($('#inspectorEmpty'))$('#inspectorEmpty').style.display=p?'none':'';
- $('#recruitBtn').id='recruitBtn';
+ $('#cardEmpty').hidden=!!p;$('#cardBody').hidden=!p;
  if(!p)return;
- const own=p.owner===game.player,income=E.nationIncome(game,p.owner);
- $('#provinceKicker').textContent=`${own?'我方领土':game.nations[p.owner]?.name||p.nation} · ${p.terrain}${p.capital?' · 首都':''}`;
- $('#provinceName').textContent=provinceVisibility(game,p)==='hidden'?'未侦察地区':p.name;$('#provincePopulation').textContent=canViewProvince(p)?Math.floor(p.population):'情报不足';
- $('#provinceIncome').textContent=canViewProvince(p)?`+${Math.round(p.baseIncome+(p.industry-1)*2+(p.farm-1)*.6)}`:'—';
- $('#provinceArmy').textContent=E.visibleArmy(game,p)??'未知';
- $('#armyHint').textContent=p.unrest?'地方不安 · 需要安定':own?'已就绪 · 可调动':'选择我方省份以指挥军团';
- $('#recruitBtn').disabled=!own;$('#developBtn').disabled=!own;
- $('#developBtn').innerHTML=p.landmark&&!p.landmark.explored&&own?'<span>'+p.landmark.glyph+'</span>勘察':'<span>⌂</span>建设';
- $('#moveBtn').innerHTML=own?'调动<svg viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg>':canViewProvince(p)?'外交<svg viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg>':'视野<svg viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg>';
- $('#provinceKicker').textContent=canViewProvince(p)?`${own?'我方领土':game.nations[p.owner]?.name||p.nation} · ${p.terrain}${p.capital?' · 首都':''}`:'未侦察 · 远离我方边境';
- $('#selectionHint').textContent=!canViewProvince(p)?'尚未侦察。敌方军情不可见，向接壤区域行动以扩大视野。':own?(p.landmark?`${p.landmark.glyph} ${p.landmark.name} · ${p.landmark.explored?'探索已录入卷宗，每日提供发现收入':'选择勘察，发现这片土地的特别之处。'}`:'选择己方省份，再点击相邻省份进行调动。越过国界将进入战争。'):E.atWar(game,game.player,p.owner)?`与${game.nations[p.owner]?.name}处于战争状态。选择相邻的我方驻军发起进攻。`:`驻军 ${E.visibleArmy(game,p)} · 忠诚度 ${Math.floor(p.happiness)}% · 城防 ${p.wall} 级`;
-
+ const own=p.owner===game.player,known=canViewProvince(p),owner=own?'我方领土':game.nations[p.owner]?.name||p.nation;
+ $('#provinceKicker').textContent=`${owner} · ${p.terrain}${p.capital?' · 首都':''}`;
+ $('#provinceName').textContent=p.name;
+ $('#provinceArmy').textContent=known?Math.floor(p.army):'情报不足';
+ $('#provincePopulation').textContent=known?Math.floor(p.population):'情报不足';
+ $('#provinceIncome').textContent=known?`+${Math.round(p.baseIncome+(p.industry-1)*2+(p.farm-1)*.6)}`:'情报不足';
+ $('#provinceWall').textContent=known?`${p.wall} 级`:'情报不足';
+ $('#provinceHint').textContent=own?(p.landmark?`${p.landmark.glyph} ${p.landmark.name} · ${p.landmark.explored?'已录入卷宗':'可派遣勘探队发掘'}`:'在右下角选择兵力档位，再点目标即可出兵。'):E.isWild(p)?'野地：无主之地，可直接进攻。':E.atWar(game,game.player,p.owner)?`正与${owner}交战，可从接壤省份进攻。`:`与${owner}尚未宣战，需先在外交面板宣战。`;
+}
+function dockAmount(p,preset){
+ const avail=Math.max(0,Math.floor(p.army)-10);if(avail<10)return 0;
+ const v=preset==='10'?10:preset==='third'?Math.floor(avail/3):preset==='half'?Math.floor(avail/2):avail;
+ return Math.max(10,Math.min(avail,v));
+}
+function sendArmy(toId){
+ const p=game.map.provinces[game.selected];
+ if(!p||p.owner!==game.player)return toast('请先选中我方省份','error');
+ const amount=dockAmount(p,dockPreset);
+ if(!amount)return toast('至少需要保留 10 名守军','error');
+ const r=E.transfer(game,p.id,toId,amount);
+ if(r.error){toast(r.error,'error');dockSig='';renderDock();return;}
+ toast(`已派 ${amount} 前往 ${game.map.provinces[toId].name} · 约 ${Math.ceil(E.marchDuration(game,p.id,toId)/1000)} 秒`);
+ sound('move');E.save(game);dockSig='';render();
+}
+function renderDock(){
+ const dock=$('#commandDock');
+ if(!game||!mapReady){dock.hidden=true;return;}
+ dock.hidden=false;
+ const p=game.selected===null?null:game.map.provinces[game.selected],own=!!p&&p.owner===game.player;
+ const list=own?E.targets(game,p.id):[],avail=own?Math.max(0,Math.floor(p.army)-10):0,amount=own?dockAmount(p,dockPreset):0;
+ const sig=[p?.id,own,avail,amount,dockPreset,list.map(t=>{const b=game.map.provinces[t.id];return `${t.id}:${t.kind}:${E.visibleArmy(game,b)??'?'}:${b.owner}`}).join('|')].join('~');
+ if(sig===dockSig)return;
+ if(dockPointer){dockDirty=true;return;}
+ dockSig=sig;
+ const label={reinforce:'增援',wild:'进攻野地',war:'进攻',blocked:'不可派'};
+ dock.innerHTML=`<header class="dock-head"><strong>${p?esc(p.name):'未选择省份'}</strong><span>${own?`可派 ${avail} 人${amount?` · 本次 ${amount}`:''}`:p?'选中我方省份即可调兵':'—'}</span></header><div class="dock-presets">${PRESETS.map(([id,text])=>`<button data-preset="${id}" class="${dockPreset===id?'active':''}" ${avail<10?'disabled':''}>${text}</button>`).join('')}</div><div class="dock-targets">${own?(list.map(t=>{const b=game.map.provinces[t.id],army=E.visibleArmy(game,b);return `<button class="dock-target ${t.kind}" data-target="${t.id}" ${t.kind==='blocked'||avail<10?'disabled':''} title="${esc(t.reason||'')}"><strong>${esc(b.name)}</strong><small>${label[t.kind]}${army===null?'':' · '+army}</small></button>`}).join('')||'<span class="dock-empty">没有相邻目标</span>'):'<span class="dock-empty">选中我方省份后，这里会列出可派兵的目标</span>'}</div><div class="dock-actions"><button data-act="recruit" ${own?'':'disabled'}>征兵</button><button data-act="develop" ${own?'':'disabled'}>${own&&p.landmark&&!p.landmark.explored?'勘察':'建设'}</button></div>`;
+}
+function viewportBounds(){return {x:Math.max(360*(zoom-1),(game.map.width||1300)*(zoom-1)/2),y:Math.max(260*(zoom-1),(game.map.height||950)*(zoom-1)/2)};}
+function applyMapTransform(){
+ if(zoom<1)zoom=1;if(zoom>3.2)zoom=3.2;
+ const bounds=viewportBounds();panX=Math.max(-bounds.x,Math.min(bounds.x,panX));panY=Math.max(-bounds.y,Math.min(bounds.y,panY));
+ const cx=(game.map.startX||0)+(game.map.width||1300)/2,cy=(game.map.startY||0)+(game.map.height||950)/2;$('#mapZoom').setAttribute('transform',`translate(${cx},${cy}) scale(${zoom}) translate(${-cx+panX/zoom},${-cy+panY/zoom})`);
 }
 function focusCapital(){
  const own=E.provincesOf(game,game.player);if(!own.length)return;
  const cx=own.reduce((s,p)=>s+p.cx,0)/own.length,cy=own.reduce((s,p)=>s+p.cy,0)/own.length;
- zoom=innerWidth<600?1.65:1;panX=innerWidth<600?((game.map.startX||0)+(game.map.width||1300)/2-cx)*zoom:0;panY=innerWidth<600?((game.map.startY||0)+(game.map.height||950)/2-cy)*zoom:0;
- $('#zoomReset').click();
-}
-function bindMapButtons(){
- $('#zoomReset').click();
+ const m=game.map,mx=(m.startX||0)+(m.width||1300)/2,my=(m.startY||0)+(m.height||950)/2,narrow=innerWidth<600;
+ zoom=narrow?1.65:1;panX=narrow?(mx-cx)*zoom:0;panY=narrow?(my-cy)*zoom:0;
+ applyMapTransform();
+ if(!narrow)return;
+ const top=$('#hudTop').getBoundingClientRect().bottom,bottom=$('#hudBottom').getBoundingClientRect().top,vp=$('#mapViewport');
+ const shift=(top+bottom)/2-innerHeight/2,unit=Math.max((m.width||1300)/vp.clientWidth,(m.height||950)/vp.clientHeight)/zoom;
+ panY+=shift*unit;applyMapTransform();
 }
 function jobStatus(job){const left=Math.max(0,Math.ceil((job.due-game.clockAt)/1000)),names={recruit:'征兵',build:'建设',explore:'勘察',research:'研究',move:'行军'};return `${names[job.type]} ${left}s`;}
 function renderActions(){
  const jobs=game.jobs.filter(j=>j.nation===game.player),groups=jobs.slice(0,2).map(jobStatus).join(' · ');
- $('#jobSummary').textContent=groups||'随时下达指令';$('#realtimeStatus').textContent=paused?'时间已暂停':`${Math.round(game.day)} 天 · ${jobs.length} 项指令执行中`;
- $('#realtimePause').textContent=paused?'继续':'暂停';$('#realtimePause').setAttribute('aria-label',paused?'继续时间':'暂停时间');
- $('#globalTimeControls').hidden=currentView==='map';$('#globalPause').textContent=paused?'继续':'暂停';$('#globalJobSummary').textContent=paused?'世界静止中':`${Math.floor(game.day)} 天 · 自动演进`;
- $$('[data-speed]').forEach(b=>b.classList.toggle('active',+b.dataset.speed===game.speed));
+ $('#jobSummary').textContent=paused?'时间已暂停':groups||'随时下达指令';
+ $('#realtimePause').textContent=paused?'继续':'暂停';$('#realtimePause').setAttribute('aria-label',paused?'继续时间':'暂停时间');$('#realtimePause').classList.toggle('active',paused);
+ $$('[data-speed]').forEach(b=>b.classList.toggle('active',!paused&&+b.dataset.speed===game.speed));
 }
 function realtimeRunning(){return !!game&&!paused&&document.visibilityState==='visible'&&$('#welcomeScreen').classList.contains('leaving');}
 
 function handlePanelCompletion(){if(currentView==='nation')renderNationPane();if(currentView==='reports')renderReports();}
-function renderSelectionNumbers(){const p=game.map.provinces[game.selected];if(!p)return;$('#selectionPlaceholder').hidden=true;$('#selectionContent').hidden=false;$('#recruitBtn').disabled=p.owner!==game.player;$('#developBtn').disabled=p.owner!==game.player;$('#provinceArmy').textContent=E.visibleArmy(game,p)??'未知';$('#provincePopulation').textContent=canViewProvince(p)?Math.floor(p.population):'情报不足';}
+function updateCardNumbers(){const p=game.map.provinces[game.selected];if(!p)return;const known=canViewProvince(p);$('#provinceArmy').textContent=known?Math.floor(p.army):'情报不足';$('#provincePopulation').textContent=known?Math.floor(p.population):'情报不足';}
 function tick(){
  if(!game||!realtimeRunning())return;
- const now=Date.now(),notes=E.advanceTime(game,now);renderMap();updateRealtimeHud();
+ const now=Date.now(),notes=E.advanceTime(game,now);renderMap();renderDock();updateRealtimeHud();
  if(notes.length||now-lastRender>1000){
  if(notes.length)notes.slice(0,2).forEach(n=>toast(`${n.title} · ${n.text}`));
- const f=game.nations[game.player],st=E.playerStats(game);$('#goldValue').textContent=Math.floor(f.gold).toLocaleString('zh-CN');$('#populationValue').textContent=Math.floor(st.population).toLocaleString('zh-CN');updateArmyHud(game);$('#provinceCountValue').textContent=st.provinces;$('#incomeValue').textContent=`${st.income.net>=0?'+':''}${st.income.net} / 日`;
- renderSelectionNumbers();if(game.map.provinces[game.selected]?.owner===game.player){$('#recruitBtn').disabled=false;$('#developBtn').disabled=false;}else{$('#recruitBtn').disabled=true;$('#developBtn').disabled=true;}
+ const f=game.nations[game.player],st=E.playerStats(game);$('#goldValue').textContent=Math.floor(f.gold).toLocaleString('zh-CN');$('#populationValue').textContent=Math.floor(st.population).toLocaleString('zh-CN');updateArmyHud();$('#provinceCountValue').textContent=st.provinces;$('#incomeValue').textContent=`${st.income.net>=0?'+':''}${st.income.net} / 日`;
+ updateCardNumbers();lastRender=now;
  if(notes.length&&$('#modalLayer').hidden)handlePanelCompletion();E.save(game);
  }
 }
 setInterval(tick,250);
 function updateRealtimeHud(){
- if(!game)return;$('#turnOverline').textContent=`${E.dateLabel(game)} · ${Math.floor(game.day)} 天`;renderActions();dynamicJobCountdowns();
- const jobs=game.jobs.filter(j=>j.province===game.selected&&j.nation===game.player);const text=jobs.length?jobs.map(jobStatus).join(' · '):'军团待命 · 随时下令';if(game.selected!==null){const p=game.map.provinces[game.selected];$('#armyHint').textContent=canViewProvince(p)?text:'尚未侦察';$('#provincePopulation').textContent=canViewProvince(p)?Math.floor(p.population):'情报不足';$('#provinceArmy').textContent=E.visibleArmy(game,p)??'未知';}
+ if(!game)return;
+ $('#dateLabel').textContent=E.dateLabel(game);
+ $('#seasonLabel').textContent=`${seasonOf(game).icon} · ${seasonOf(game).name} · 第 ${Math.floor(game.day)} 天`;
+ renderActions();updateCardNumbers();
 }
-function dynamicJobCountdowns(){const ms=game.jobs.find(j=>j.nation===game.player);if($('#modalLayer').hidden===false&&$('#jobClock'))$('#jobClock').textContent=`世界仍在实时运行 · ${game.jobs.filter(j=>j.nation===game.player).length} 项任务进行中`;}
 function syncClock(){if(!game)return;const now=Date.now();E.shiftClock(game,now-game.clockAt);}
 function togglePause(){paused=!paused;syncClock();$('#modalLayer').hidden=true;renderActions();}
 
 function handleProvince(id){
  if(busy||currentView!=='map')return;
  clearTutorial();
- const p=game.map.provinces[id];
- if(!game.visibleIds.includes(id)&&p.owner!==game.player){game.selected=id;game.moveMode=false;render();E.save(game);return;}
  const r=E.select(game,id);
  if(r.error){toast(r.error,'error');render();return;}
- if(r.transfer!==undefined){transferModal(r.from,r.transfer);render();return;}
- render();E.save(game);
-}
-function transferModal(from,to){
- const a=game.map.provinces[from],b=game.map.provinces[to],enemy=b.owner!==game.player,max=a.army-10;
- if(max<10){toast('至少需要保留 10 名守军','error');return;}
- const visibleDefenders=E.visibleArmy(game,b);let amount=enemy?(visibleDefenders?2*visibleDefenders:Math.floor(max/2)):Math.floor(max/2);amount=Math.max(10,Math.min(max,amount));
- const show=()=>{
-  const html=`<h2>${enemy?'向边境推进':'军团调动'}</h2><p class="modal-description">从 <b>${esc(a.name)}</b> 调往 <b>${esc(b.name)}</b>。<br>${enemy?'军队抵达后自动交战，胜负根据当时守军与地形结算。':'军团将在地图上行进，抵达后并入当地驻军。'}</p><div class="modal-statline"><span>留守 ${a.army-amount} · 对方驻军 ${enemy?E.visibleArmy(game,b)??'未知':b.army}</span><strong>${Math.ceil(E.marchDuration(game,from,to)/1000)}秒</strong></div><div class="number-stepper"><button id="armyDown">−</button><strong id="armyAmount">${amount}<span>调动兵力</span></strong><button id="armyUp">+</button></div><div class="quick-amounts"><button data-frac=".33">三分之一</button><button data-frac=".6">六成兵力</button><button data-frac="1">全部可用</button></div><button class="modal-primary" id="confirmTransfer">${enemy?'出征 · 抵达后交战':'下令出发'}</button><button class="modal-secondary" data-close>取消</button>`;
-  const box=modal(html,enemy?'battle-modal':'');
-  box.querySelector('#armyDown').onclick=()=>{amount=Math.max(10,amount-10);show()};box.querySelector('#armyUp').onclick=()=>{amount=Math.min(max,amount+10);show()};
-  box.querySelectorAll('[data-frac]').forEach(btn=>btn.onclick=()=>{amount=Math.max(10,Math.floor(max*+btn.dataset.frac));show()});
-  box.querySelector('#confirmTransfer').onclick=()=>{
-   const r=E.transfer(game,from,to,amount);closeModal();
-   if(r.error){toast(r.error,'error');render();return;}
-   toast(r.success);sound('move');
-   E.save(game);render();
-  };
- };
- show();
+ dockSig='';render();E.save(game);
 }
 function showExplore(id){
  const p=game.map.provinces[id],l=p?.landmark;if(!l)return;
@@ -195,19 +213,16 @@ function developModal(){
 }
 function openPanel(title,kicker,html){
  currentView=title==='国家政略'?'nation':title==='外交纵横'?'diplomacy':title==='国家卷宗'?'reports':currentView;
- const desktop=innerWidth>=900&&$('#welcomeScreen').classList.contains('leaving'),welcome=!$('#welcomeScreen').classList.contains('leaving');
- const controls=$('#globalTimeControls');if(controls&&controls.parentElement!==document.body)document.body.append(controls);
- const host=desktop?$('#inspector'):$('#panelHost');
- $('#panelHost').hidden=desktop;if(!desktop)$('#panelHost').classList.toggle('open-welcome',welcome);
- host.innerHTML=`<header class="panel-header"><div class="panel-title"><span>${kicker}</span><h1>${title}</h1></div>${desktop?'':'<button class="close-panel" aria-label="返回地图">×</button>'}</header><div class="panel-content">${html}</div>`;
- if(game&&!welcome){host.prepend($('#globalTimeControls'));$('#globalTimeControls').hidden=false;renderActions();}
- host.querySelector('.close-panel')?.addEventListener('click',()=>{if(welcome){$('#panelHost').hidden=true;$('#panelHost').classList.remove('open-welcome');$('#panelHost').innerHTML='';currentView='map';return;}setView('map');});
- if(desktop)host.scrollTop=0;
- $('#inspector').classList.toggle('has-view',desktop&&!welcome);$('#panelHost').classList.toggle('has-view',!desktop&&!welcome);updateNav();
+ const welcome=!$('#welcomeScreen').classList.contains('leaving'),host=$('#drawerHost');
+ host.hidden=false;host.classList.toggle('open-welcome',welcome);
+ host.innerHTML=`<header class="panel-header"><div class="panel-title"><span>${kicker}</span><h1>${title}</h1></div><button class="close-panel" aria-label="返回地图">×</button></header><div class="panel-content">${html}</div>`;
+ host.querySelector('.close-panel').addEventListener('click',()=>{if(welcome){closeDrawer();currentView='map';updateNav();return;}setView('map');});
+ host.scrollTop=0;updateNav();
 }
+function closeDrawer(){const h=$('#drawerHost');h.hidden=true;h.innerHTML='';h.classList.remove('open-welcome');}
 function setView(view){
- const previous=currentView;currentView=view;closeModal();$('#panelHost').hidden=true;if(view==='map'&&$('#globalTimeControls').parentElement!==$('#panelHost'))document.body.append($('#globalTimeControls'));if(view==='map')$('#globalTimeControls').hidden=true;$('#inspector').classList.remove('has-view');$('#panelHost').classList.remove('has-view');updateNav();
- if(view==='map'){$('#panelHost').classList.remove('open-welcome');if(innerWidth>=900&&previous!=='nation')renderSelection();render();return;}
+ currentView=view;closeModal();
+ if(view==='map'){closeDrawer();updateNav();render();return;}
  if(view==='nation')renderNationPane();if(view==='diplomacy')renderDiplomacy();if(view==='reports')renderReports();
 }
 function updateNav(){$$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===currentView));}
@@ -274,7 +289,7 @@ function renderSaves(){
 }
 function confirmLoad(n,s){
  const box=modal(`<h2>读取第${['一','二','三'][n-1]}卷？</h2><p class="modal-description">${s.nations[s.player].name} · ${E.dateLabel(s)}<br>当前未手动保存的进度将被替换，未完成的任务也会保留其剩余时间。</p><button class="modal-primary" id="confirmLoad">读取卷宗</button><button class="modal-secondary" data-close>留在现在</button>`);
- box.querySelector('#confirmLoad').onclick=()=>{const auto=E.load();if(auto)E.manualSave(auto,3);game=s;mapReady=false;zoom=1;panX=0;panY=0;$('#mapZoom').removeAttribute('transform');$('#provinces').innerHTML='';$('#provinceLabels').innerHTML='';$('#provinceLabels').style.display='none';closeModal();setView('map');toast('卷宗已开启，历史从此继续。');};
+ box.querySelector('#confirmLoad').onclick=()=>{const auto=E.load();if(auto)E.manualSave(auto,3);game=s;resetMapLayers();$('#mapZoom').removeAttribute('transform');closeModal();setView('map');toast('卷宗已开启，历史从此继续。');};
 }
 function renderAchievements(){
  const m=E.meta();
@@ -304,12 +319,12 @@ function community(){
  openPanel('游戏与社区','COMMUNITY & ORIGINS',`<p class="diplomacy-intro">本作提供“社区与原作”入口，外部页面由第三方运营，不代表实时社区评论。以下为官方数据源链接，打开前会离开游戏；进度已保存。</p><a class="external-link" href="https://store.steampowered.com/app/603850/Age_of_History_II/" target="_blank" rel="noopener noreferrer">Age of History II · Steam 商店<span>原作与玩家评价 ↗</span></a><a class="external-link" href="https://steamcommunity.com/app/603850/" target="_blank" rel="noopener noreferrer">原作 Steam 社区<span>讨论与创作 ↗</span></a><a class="external-link" href="https://www.lukaszjakowski.pl/" target="_blank" rel="noopener noreferrer">Łukasz Jakowski Games<span>原作作者 ↗</span></a><a class="external-link" href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener noreferrer">Natural Earth 地图数据<span>公有领域 ↗</span></a><div class="community-note">社区中常讨论省份管理、剧本编辑与联盟拉锯；本作将这些习惯的策略乐趣，简化为手机浏览器里可直接完成的一局。</div><p class="footer-note">此页未引用未经核实的玩家评价或“好评率”。外部 Steam 内容可能需要登录，或受到你所在网络环境限制。</p>`);
 }
 function showWelcome(){
- clearTutorial();closeModal();const controls=$('#globalTimeControls');if(controls&&controls.parentElement!==document.body)document.body.append(controls);$('#panelHost').innerHTML='';$('#panelHost').hidden=true;
+ clearTutorial();closeModal();closeDrawer();currentView='map';updateNav();
  const saveData=game;E.save(game);game=null;$('#welcomeScreen').classList.remove('leaving');
  $('#continueLabel').textContent=saveData?`${saveData.nations[saveData.player]?.name||'历史'} · ${E.dateLabel(saveData)}`:'开启新征途';
  $('#startBtn').firstElementChild.firstChild.textContent=saveData?'继续征途':'踏上征途';
 }
-function resetMapLayers(){mapReady=false;zoom=1;panX=0;panY=0;$$('#provinces, #provinceLabels, #provinceEffects').forEach(el=>el.innerHTML='');$('#panelHost').innerHTML='';$('#panelHost').hidden=true;}
+function resetMapLayers(){mapReady=false;zoom=1;panX=0;panY=0;paintSig='';borderSig='';dockSig='';$$('#provinces, #intelMask, #provinceBorders, #nationBorders, #provinceEffects, #movementLayer, #ocean').forEach(el=>el.innerHTML='');closeDrawer();}
 function randomWorldAgain(){
  if(!game)return;const previous=game,seed=randomSeed(),map=generateWorld(seed),id=map.nations.some(n=>n.id===previous.player)?previous.player:map.nations[0].id;
  game=E.createGame(map,{nation:id,difficulty:previous.difficulty,seed});resetMapLayers();game.selected=E.provincesOf(game,id).find(p=>p.capital)?.id??null;currentView='map';if(map.type==='fantasy')history.replaceState(null,'','#seed='+seed);closeModal();setView('map');E.save(game);toast(`全新世界已生成：${seed}，地理、疆域与兴趣点已重排。`);
@@ -328,7 +343,7 @@ function newGamePicker(){
    game=E.createGame(map,{nation:country,difficulty:config.difficulty,seed:config.seed});
    game.mapRequestedStart=sourceCopy;
   }else game=E.createGame(map,{nation:country,difficulty:config.difficulty,seed:config.seed});
-  mapReady=false;zoom=1;panX=0;panY=0;$$('.panel-host, #provinces, #provinceLabels, #provinceEffects').forEach(el=>{if(el.id==='panelHost'){el.hidden=true;el.innerHTML=''}else el.innerHTML='';});
+  resetMapLayers();$('#mapZoom').removeAttribute('transform');
   $('#modalLayer').hidden=true;closeModal();
   game.selected=E.provincesOf(game,game.player).find(p=>p.capital)?.id??null;
   $('#welcomeScreen').classList.add('leaving');localStorage.removeItem('civ-fire-tutorial');history.replaceState(null,'',config.worldType==='fantasy'?'#seed='+config.seed:location.pathname);
@@ -343,11 +358,11 @@ function copySeed(){
 const nationNamesForPicker={FRA:'法兰西',DEU:'德意志',GBR:'不列颠',ESP:'西班牙',POL:'波兰',ITA:'意大利'};
 
 function startTutorial(){
- if(localStorage.getItem('civ-fire-tutorial')||$('#tutorialTip'))return;
- clearTutorial();clearTutorial();const own=E.provincesOf(game,game.player);const first=own.find(p=>p.neighbors.some(i=>game.map.provinces[i].owner!==game.player))||own[0];game.selected=first.id;render();$('#selectionContent').classList.add('tutorial-focus');
- const el=document.createElement('div');el.id='tutorialTip';el.className='tutorial-tooltip';el.innerHTML='<h3>从一方疆土开始</h3><p>选中省份后，使用征兵、建设与调动。建设需要 20 秒；相邻行军需要 4–8 秒。</p><button id="finishTip">明白了，开始征途</button>';document.body.append(el);$('#finishTip').onclick=()=>{localStorage.setItem('civ-fire-tutorial','1');clearTutorial();toast('先经营，再图远疆。选中相邻省份可调动。');};
+ if(localStorage.getItem('civ-fire-tutorial')||$('#tutorialTip')||!game)return;
+ clearTutorial();const own=E.provincesOf(game,game.player);const first=own.find(p=>p.neighbors.some(i=>game.map.provinces[i].owner!==game.player))||own[0];if(!first)return;game.selected=first.id;dockSig='';render();
+ const el=document.createElement('div');el.id='tutorialTip';el.className='tutorial-tooltip';el.innerHTML='<h3>从一方疆土开始</h3><p>四周都是野地，驻军越远越强。在右下角选择兵力档位，再点目标即可出兵；征兵与建设需要 20 秒。</p><button id="finishTip">明白了，开始征途</button>';document.body.append(el);$('#finishTip').onclick=()=>{localStorage.setItem('civ-fire-tutorial','1');clearTutorial();toast('先经营，再图远疆。');};
 }
-function clearTutorial(){$('#tutorialTip')?.remove();$('#selectionContent').classList.remove('tutorial-focus');}
+function clearTutorial(){$('#tutorialTip')?.remove();}
 function showGameOver(){
  const box=modal(`<h2>一个时代的落幕</h2><p class="modal-description">${game.nations[game.player]?.name||'你的国家'}已经失去全部领土。历史并未停笔，下一段旅程还在等你。</p><div class="modal-statline"><span>经历了 ${Math.floor(game.day)} 天</span><strong>${game.year}</strong></div><button class="modal-primary" id="restartDefeat">开启新旅程</button><button class="modal-secondary" data-close>回看历史</button>`);
  box.querySelector('#restartDefeat').onclick=newGamePicker;
@@ -361,12 +376,7 @@ function sound(type){if(!settings.sound)return;try{audio??=new AudioContext();co
 function setupPanZoom(){
  const svg=$('#mapSvg'),vp=$('#mapViewport');
  const pointers=new Map();let moved=false,pinchDistance=0;
- const apply=()=>{
-  if(zoom<1)zoom=1;if(zoom>3.2)zoom=3.2;
-  const bounds=viewportBounds();panX=Math.max(-bounds.x,Math.min(bounds.x,panX));panY=Math.max(-bounds.y,Math.min(bounds.y,panY));
-  const cx=(game.map.startX||0)+(game.map.width||1300)/2,cy=(game.map.startY||0)+(game.map.height||950)/2;$('#mapZoom').setAttribute('transform',`translate(${cx},${cy}) scale(${zoom}) translate(${-cx+panX/zoom},${-cy+panY/zoom})`);
- };
- const viewportBounds=()=>({x:Math.max(360*(zoom-1),(game.map.width||1300)*(zoom-1)/2),y:Math.max(260*(zoom-1),(game.map.height||950)*(zoom-1)/2)});
+ const apply=applyMapTransform;
  vp.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});pointerStart={x:e.clientX,y:e.clientY};pointerMoved=false;if(pointers.size===2){for(const id of pointers.keys())if(!vp.hasPointerCapture(id))vp.setPointerCapture(id);const p=[...pointers.values()];pinchDistance=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}});
  vp.addEventListener('pointermove',e=>{
   if(!pointers.has(e.pointerId))return;const old=pointers.get(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -389,22 +399,28 @@ async function start(){
  if(!loaded){game.selected=E.provincesOf(game,game.player).find(p=>p.capital)?.id??null;render();if(game.map.type==='fantasy')focusCapital();E.save(game);setTimeout(startTutorial,700);}
 }
 function bind(){
- $('#mapViewport').append($('#mapMaterials'),$('#mapLegend'),$('.map-caption'),$('#selectionSheet'),$('#endTurnRow'),$('#mobileNav'));
- $$('[data-map]').forEach(b=>b.onclick=()=>{game.displayMode=b.dataset.map;$$('[data-map]').forEach(x=>x.classList.toggle('active',x===b));$('#mapViewport').classList.toggle('nation-hidden',game.displayMode==='terrain');renderMap()});
- $('#mapModeBtn').onclick=()=>{const b=document.body;b.classList.toggle('map-night');$('#mapModeBtn').textContent=b.classList.contains('map-night')?'夜':'昼'};
+ $$('[data-map]').forEach(b=>b.onclick=()=>{game.displayMode=b.dataset.map;$$('[data-map]').forEach(x=>x.classList.toggle('active',x===b));paintSig='';renderMap()});
  $('#centerPlayerBtn').onclick=()=>focusCapital();
- $('#nationStatus').onclick=copySeed;
- $('#startBtn').onclick=start;$('#newSeedBtn').onclick=confirmNewWorld;$('#newGameBtn').onclick=newGamePicker;$('#recruitBtn').onclick=recruitModal;$('#developBtn').onclick=()=>{const p=game?.map.provinces[game.selected];if(p?.landmark&&!p.landmark.explored&&p.owner===game.player)showExplore(p.id);else developModal()};
- $('#moveBtn').onclick=()=>{const p=game.map.provinces[game.selected];if(!p)return toast('请先点击地图上的省份');if(!canViewProvince(p))return toast('尚未侦察。先夺取接壤领土，即可看到敌省驻军。');if(p.owner!==game.player)return openNation(p.owner);game.moveMode=true;renderMap();toast('已进入调动模式：请选择绿色高亮的相邻己方省份');$('#mapNotice').style.opacity='1';$('#mapNotice span').textContent='点击绿色邻省调动，红色邻省进攻';setTimeout(()=>ifHide(),2400)};
- $('#realtimePause').onclick=togglePause;$('#globalPause').onclick=togglePause;$('#globalMap').onclick=()=>{if(paused){paused=false;syncClock();}setView('map');};$$('[data-speed]').forEach(b=>b.onclick=()=>{syncClock();game.speed=+b.dataset.speed;if(paused){paused=false;syncClock();}renderActions();E.save(game);});$('#pauseBtn').onclick=pauseMenu;$('#helpBtn').onclick=guide;$('#settingsDesktop').onclick=showSettings;$('#policyBtn').onclick=()=>setView('nation');
- $$('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));$('#journalBtn').onclick=()=>{reportTab='journal';setView('reports')};$('#overviewBtn').onclick=()=>setView('diplomacy');
- $('#welcomeAbout').onclick=about;$('#welcomeCommunity').onclick=community;$('#welcomeHelp').onclick=guide;$('#populationBtn').onclick=()=>setView('nation');
- $('#mapInfoBtn').onclick=()=>{const fantasy=game?.map.type==='fantasy';modal(`<h2>${fantasy?describeWorld(game.map):'欧洲风云 · 1936'}</h2><p class="modal-description">${fantasy?`世界种子 <b>${esc(game.map.seed)}</b>。${game.map.provinces.length} 个省份、6 个国家，由种子决定形状、疆域与资源。<br><br>同一种子可重现同一张地图；旗帜为驻军，特殊标记为兴趣点。`:'一张经过简化的真实地理地图，129 个省份与 23 个国家。'}<br><br>选择己方省份，再选择相邻省份进行调动。金色边框是当前选中的领土，敌国需先宣战才能进攻。</p><button class="modal-primary" data-close>返回地图</button>`);};
- $('#panelHost').addEventListener('click',e=>{if(e.target.matches('.panel-content')){if(!game)setView('map');}});
+ $('#nationChip').onclick=copySeed;
+ $('#startBtn').onclick=start;$('#newSeedBtn').onclick=confirmNewWorld;$('#newGameBtn').onclick=newGamePicker;
+ $('#commandDock').addEventListener('pointerdown',()=>{dockPointer=true;});
+ document.addEventListener('pointerup',()=>{if(!dockPointer)return;setTimeout(()=>{dockPointer=false;if(dockDirty){dockDirty=false;renderDock();}},0);});
+ document.addEventListener('pointercancel',()=>{dockPointer=false;});
+ $('#commandDock').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!game)return;
+  if(b.dataset.preset){dockPreset=b.dataset.preset;localStorage.setItem('civ-fire-dock',dockPreset);dockSig='';renderDock();return;}
+  if(b.dataset.target){sendArmy(+b.dataset.target);return;}
+  if(b.dataset.act==='recruit')return recruitModal();
+  if(b.dataset.act==='develop'){const p=game.map.provinces[game.selected];if(p?.landmark&&!p.landmark.explored&&p.owner===game.player)showExplore(p.id);else developModal();}
+ });
+ $('#realtimePause').onclick=togglePause;$$('[data-speed]').forEach(b=>b.onclick=()=>{syncClock();game.speed=+b.dataset.speed;if(paused){paused=false;syncClock();}renderActions();E.save(game);});
+ $('#helpBtn').onclick=guide;$('#settingsBtn').onclick=showSettings;
+ $$('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
+ $('#welcomeAbout').onclick=about;$('#welcomeCommunity').onclick=community;$('#welcomeHelp').onclick=guide;
+ $('#mapInfoBtn').onclick=()=>{const fantasy=game?.map.type==='fantasy';modal(`<h2>${fantasy?describeWorld(game.map):'欧洲风云 · 1936'}</h2><p class="modal-description">${fantasy?`世界种子 <b>${esc(game.map.seed)}</b>。${game.map.provinces.length} 个省份、6 个国家，由种子决定形状、疆域与资源。<br><br>同一种子可重现同一张地图；旗帜为驻军，特殊标记为兴趣点。`:'一张经过简化的真实地理地图，129 个省份与 23 个国家。'}<br><br>选中己方省份，在右下角选择兵力档位，再点目标即可出兵。野地可直接进攻，敌国需先宣战。</p><button class="modal-primary" data-close>返回地图</button>`);};
+ $('#drawerHost').addEventListener('click',e=>{if(e.target.matches('.panel-content')&&!game)closeDrawer();});
  $('#modalLayer').addEventListener('click',e=>{if(e.target===$('#modalLayer'))closeModal()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#modalLayer').hidden)closeModal();else if(currentView!=='map')setView('map');else pauseMenu();}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&game)E.save(game)});
 }
-function ifHide(){$('#mapNotice').style.opacity=game?.selected!==null?'0':'1';$('#mapNotice span').textContent=game?.selected!==null?'点击相邻省份下令':'选择一个省份，开始你的时代'}
 bind();
 saveSettings();
