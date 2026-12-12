@@ -1,0 +1,9 @@
+# 本地参考素材、测试脚本与打包文件不入库
+.uploads/
+.trae/
+*.zip
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+node_modules/

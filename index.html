@@ -4,21 +4,54 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b141c">
-  <meta name="description" content="文明时代：烽火。一款为手机浏览器重新设计的轻量即时战略沙盒游戏。从一方疆土，走向一个时代。">
-  <title>文明时代：烽火 · 星海征途</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="assets/fonts.css">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="interface.css">
-  <link rel="stylesheet" href="screen.css">
-  <link rel="stylesheet" href="theme.css">
+  <meta name="description" content="文明时代：烽火。一款手机浏览器回合制大战略游戏。调兵、建设、外交，然后进入下一回合。">
+  <title>文明时代：烽火 · 回合制大战略</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="assets/fonts.css?v=20261212b">
+  <link rel="stylesheet" href="styles.css?v=20261212b">
+  <link rel="stylesheet" href="interface.css?v=20261212b">
+  <link rel="stylesheet" href="screen.css?v=20261212b">
+  <link rel="stylesheet" href="theme.css?v=20261212b">
+  <link rel="stylesheet" href="phone.css?v=20261212b">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%230b141c'/%3E%3Ctext x='4' y='34' fill='%23e8c56a' font-size='28'%3E文%3C/text%3E%3C/svg%3E">
 </head>
 <body>
+  <svg class="svg-symbols" aria-hidden="true" width="0" height="0"><defs>
+    <symbol id="i-coins" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v4c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 10v4c0 1.7 3.1 3 7 3s7-1.3 7-3v-4M5 14v3c0 1.7 3.1 3 7 3s7-1.3 7-3v-3"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 7-9M15 6h5v5"/></symbol>
+    <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0v5H4v-5Zm3 5v4m10-4v4M8 17v4m8-4v4M9 8V5h6v3"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V3m0 1c5-3 9 3 14 0v11c-5 3-9-3-14 0"/></symbol>
+    <symbol id="i-diplomacy" viewBox="0 0 24 24"><path d="m2 8 5-3 5 3 5-3 5 3-2 8-5 5-5-2-3 2-6-6L2 8Zm5 1 3 3 3-2 4 4M6 15l4-3m2 5 3-3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8l10-5Zm-9 10 9 5 9-5M3 18l9 4 9-4"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M3 12h17m-6-6 6 6-6 6M3 7l3-3m-3 13 3 3"/></symbol>
+    <symbol id="i-recruit" viewBox="0 0 24 24"><path d="M8 20v-3m8 3v-3M5 16h14v-5a7 7 0 0 0-14 0v5Zm7-12V1m-3 3 3-3 3 3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/><path d="M3 20h18"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2"/><circle cx="18" cy="5" r="2"/><path d="M7 17h6a4 4 0 0 0 4-4V8m-3-3 3-3 3 3"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4v16M17 4v16"/></symbol>
+    <symbol id="i-tech" viewBox="0 0 24 24"><path d="M8 17v3h8v-3m-7-3c-7-7 0-13 3-13s10 6 3 13h-6Zm3-6V4m0 0L9 7m3-3 3 3"/></symbol>
+    <symbol id="i-farm" viewBox="0 0 24 24"><path d="M4 20c0-9 4-14 15-16 1 11-4 16-13 15m-1 1 9-11"/></symbol>
+    <symbol id="i-factory" viewBox="0 0 24 24"><path d="M3 21V10l6 3V8l6 4V4h5v17H3Zm4-4h2m4 0h2m4 0h1"/></symbol>
+    <symbol id="i-wall" viewBox="0 0 24 24"><path d="M3 5h18v4H3V5Zm0 7h8v4H3v-4Zm11 0h7v4h-7v-4ZM3 12v8h18v-8M9 5v4m6 7v4"/></symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M6 3h12v14H8a3 3 0 0 0 0 6h11M6 3a3 3 0 0 0 0 6h12M6 3v15m5-9h5m-5 3h5"/></symbol>
+  </defs></svg>
   <div class="stage" id="stage">
     <div class="map-viewport" id="mapViewport">
       <svg id="mapSvg" viewBox="0 0 1500 1000" role="img" aria-label="战略地图" preserveAspectRatio="xMidYMid meet">
         <defs>
           <pattern id="seaWaves" width="46" height="26" patternUnits="userSpaceOnUse"><path d="M2 14q10-7 20 0t20 0" fill="none" stroke="#9fc4d8" stroke-opacity=".08" stroke-width="1"/></pattern>
+          <filter id="landTexture" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".021 .037" numOctaves="3" seed="18" result="height"/>
+            <feDiffuseLighting in="height" lighting-color="#ffffff" surfaceScale="2.1" diffuseConstant="1.1" result="relief">
+              <feDistantLight azimuth="225" elevation="46"/>
+            </feDiffuseLighting>
+            <feComponentTransfer in="relief" result="shade">
+              <feFuncR type="linear" slope=".38" intercept=".62"/><feFuncG type="linear" slope=".38" intercept=".62"/><feFuncB type="linear" slope=".38" intercept=".62"/>
+            </feComponentTransfer>
+            <feComposite in="shade" in2="SourceGraphic" operator="in" result="hillshade"/>
+            <feBlend in="SourceGraphic" in2="hillshade" mode="multiply"/>
+          </filter>
+          <linearGradient id="seaGradient" x1="0" y1="0" x2="1" y2="1">
+            <stop stop-color="#192c40"/><stop offset="1" stop-color="#101e2d"/>
+          </linearGradient>
         </defs>
         <g id="mapZoom">
           <g id="ocean"></g>
@@ -31,64 +64,75 @@
         </g>
       </svg>
       <div class="map-tools" id="mapTools">
-        <div class="map-modes" id="mapMaterials" aria-label="地图模式"><button data-map="political" class="active">政区</button><button data-map="army">军势</button><button data-map="terrain">风土</button></div>
-        <div class="map-zoom"><button id="zoomIn" aria-label="放大">+</button><button id="zoomOut" aria-label="缩小">−</button><button id="zoomReset" aria-label="回到全景">◎</button><button id="centerPlayerBtn" aria-label="回到首都">⌖</button></div>
+        <div class="map-zoom"><button id="zoomIn" aria-label="放大">+</button><button id="zoomOut" aria-label="缩小">−</button><button id="centerPlayerBtn" aria-label="回到首都">⌖</button><button id="zoomReset" aria-label="回到全景" hidden>◎</button></div>
+        <button id="mapModesToggle" class="map-mode-toggle" title="地图显示选项" aria-label="地图显示选项"><svg class="ui-icon"><use href="#i-layers"/></svg><span>地图模式</span></button>
+        <div class="map-modes" id="mapMaterials" aria-label="地图模式" hidden><button data-map="political" class="active" title="政区：按所属势力上色">政区</button><button data-map="army" title="军势：颜色越红兵力越强">军势</button><button data-map="terrain" title="风土：按地形上色">风土</button></div>
       </div>
     </div>
 
     <div class="hud-layer" id="hudTop">
-    <section class="hud hud-tl" id="hudResources" aria-label="国家概览">
-      <button class="hud-nation" id="nationChip" aria-label="复制世界种子"><i id="nationFlag">F</i><span><strong id="playerNationName">—</strong><small id="nationSeed">—</small></span></button>
-      <div class="hud-stats">
-        <div class="hud-stat"><strong id="goldValue">0</strong><span id="incomeValue" class="positive">+0 / 日</span></div>
-        <div class="hud-stat"><strong id="armyValue">0</strong><span id="armyLabel">驻军</span></div>
-        <div class="hud-stat"><strong id="provinceCountValue">0</strong><span>省份</span></div>
-        <div class="hud-stat"><strong id="populationValue">0</strong><span>可动员</span></div>
-      </div>
-    </section>
-
-    <section class="hud hud-tr" id="hudTime" aria-label="时间与指令">
-      <div class="hud-clock"><strong id="dateLabel">—</strong><small id="seasonLabel">—</small></div>
-      <div class="speed-controls" aria-label="时间速度"><button id="realtimePause" aria-label="暂停或继续">暂停</button><button data-speed="1" class="active">1×</button><button data-speed="2">2×</button><button data-speed="3">3×</button></div>
-      <nav class="hud-nav" aria-label="面板"><button data-view="nation">政略</button><button data-view="diplomacy">外交</button><button data-view="reports">战报<i id="journalDot"></i></button><button id="settingsBtn" aria-label="设置">⚙</button><button id="helpBtn" aria-label="玩法指南">?</button></nav>
-      <div class="hud-jobs" id="jobSummary">随时下达指令</div>
-    </section>
+      <section class="hud bar" id="hudResources" aria-label="国家概览">
+        <button class="hud-nation" id="nationChip" aria-label="复制世界种子"><i id="nationFlag">F</i><span><strong id="playerNationName">—</strong><small id="nationSeed">—</small></span></button>
+        <div class="hud-stats">
+          <div class="hud-stat"><span class="hud-stat-k"><svg class="ui-icon"><use href="#i-coins"/></svg><span class="hud-label">金库</span></span><strong id="goldValue">0</strong><span id="incomeValue" class="positive">+0 / 日</span></div>
+          <div class="hud-stat"><span class="hud-stat-k"><svg class="ui-icon"><use href="#i-route"/></svg><span class="hud-label">行动点</span></span><strong id="movementValue">0.0</strong><span id="movementRate">下回合 +0.0</span></div>
+          <div class="hud-stat"><span class="hud-stat-k"><svg class="ui-icon"><use href="#i-helmet"/></svg><span class="hud-label">兵力</span></span><strong id="armyValue">0</strong><span id="armyLabel">驻守</span></div>
+          <div class="hud-stat hud-stat-x"><span class="hud-stat-k"><svg class="ui-icon"><use href="#i-flag"/></svg><span class="hud-label">省份</span></span><strong id="provinceCountValue">0</strong></div>
+        </div>
+      </section>
+      <div id="quickOrders" aria-label="快捷操作"></div>
+      <section class="hud bar" id="hudTime" aria-label="时间与面板">
+        <div class="hud-clock"><button id="timeTarget" aria-label="定位当前省份"><strong id="dateLabel">—</strong><small id="turnLabel">Turn: 1</small></button></div>
+        <div class="speed-controls" aria-label="回合控制"><button id="nextTurn" aria-label="结束当前回合并结算"><i id="turnFlag" aria-hidden="true"></i><span id="nextTurnLabel">Next Turn</span><small id="turnProvince">—</small></button></div>
+        <div class="hud-divider"></div>
+        <button id="hudManageBtn" aria-label="各国外交"><span><svg class="ui-icon"><use href="#i-diplomacy"/></svg>外交</span><small id="productionSummary"></small><i id="journalDot"></i></button><button id="settingsBtn" aria-label="设置">⚙</button><button id="helpBtn" aria-label="玩法指南">?</button>
+      </section>
     </div>
 
     <div class="hud-layer" id="hudBottom">
-    <section class="hud hud-bl" id="provinceCard" aria-live="polite">
-      <div id="cardEmpty">
-        <strong>选择一个省份</strong>
-        <p>点击地图查看情报；选中我方省份即可在右下角下令。</p>
-        <div class="card-actions"><button id="newSeedBtn">换一张地图</button><button id="mapInfoBtn">地图信息</button></div>
-      </div>
-      <div id="cardBody" hidden>
-        <span class="card-kicker" id="provinceKicker">—</span>
-        <h2 id="provinceName">—</h2>
-        <dl class="card-stats">
-          <div><dt>驻军</dt><dd id="provinceArmy">—</dd></div>
-          <div><dt>人口</dt><dd id="provincePopulation">—</dd></div>
-          <div><dt>收益</dt><dd id="provinceIncome">—</dd></div>
-          <div><dt>城防</dt><dd id="provinceWall">—</dd></div>
-        </dl>
-        <p class="card-hint" id="provinceHint"></p>
-      </div>
-    </section>
-
-    <section class="hud hud-br" id="commandDock" aria-label="快捷调兵"></section>
+      <section class="hud bar" id="contextBar" aria-live="polite">
+        <div class="ctx-info">
+          <div id="cardEmpty" class="ctx-empty"><strong>选省份调兵</strong></div>
+          <div id="cardBody" hidden>
+            <div class="ctx-title"><h2 id="provinceName">—</h2><span class="card-kicker" id="provinceKicker">—</span><span class="ctx-selected-army"><b id="provinceArmy">—</b> 兵</span></div>
+            <div hidden class="card-stats"><div><dt>人口</dt><dd id="provincePopulation">—</dd></div><div><dt>收益</dt><dd id="provinceIncome">—</dd></div><div><dt>城防</dt><dd id="provinceWall">—</dd></div></div>
+            <p class="card-hint" id="provinceHint" hidden></p>
+          </div>
+        </div>
+        <div class="ctx-acts" id="commandDock" aria-label="指令"></div>
+      </section>
+      <footer id="warLedger" aria-label="小地图与国家摘要">
+        <button id="miniMap" aria-label="将地图中心移至此处" title="小地图：点击定位，回车显示全景">
+          <svg id="miniMapSvg" aria-hidden="true"><rect id="miniSea"/><use href="#provinces"/><rect id="miniWindow"/></svg>
+        </button>
+        <div class="ledger-content">
+          <div class="ledger-title"><i id="ledgerFlag"></i><strong id="ledgerNation">—</strong><small id="ledgerCores">—</small></div>
+          <div class="ledger-line"><span id="ledgerGold">—</span><span id="ledgerArmy">—</span><span id="ledgerStability">—</span><span id="ledgerIncome">—</span></div>
+          <div class="ledger-line muted"><span id="ledgerPopulation">—</span><span id="ledgerUpkeep">—</span><span id="ledgerDate">—</span></div>
+        </div>
+      </footer>
     </div>
 
     <aside class="drawer" id="drawerHost" hidden></aside>
   </div>
 
   <section class="welcome-screen" id="welcomeScreen">
-    <div class="welcome-map-art" aria-hidden="true"><svg viewBox="0 0 600 850" preserveAspectRatio="xMidYMid slice"><g transform="translate(-220,-100) scale(.62)"><path d="M140 140Q190 60 240 80L270 138 327 152 350 230 309 269 271 259 264 318 310 380 270 437 211 390 193 330 155 303 113 361 75 302 103 221Z M420 0L535 12 622 98 597 210 520 250 476 191 414 144 382 57Z M217 0L279 22 301 102 239 85Z M360 456L475 429 547 498 540 598 479 640 402 576Z" fill="none" stroke="currentColor" stroke-width=".6"/></g></svg></div>
-    <div class="welcome-top"><div class="welcome-wordmark"><span class="brand-mark">文<span>明</span></span><span>时代</span></div><span class="welcome-edition">A REALTIME CHRONICLE</span></div>
-    <div class="welcome-center"><span class="welcome-eyebrow"><i></i>一部属于你的历史<i></i></span><h1>文明时代<small>文明的兴衰，取决于你的每一次抉择</small></h1><div class="title-stamp">烽火<span>Ⅰ</span></div></div>
-    <div class="welcome-content"><p class="welcome-intro">从一方疆土，到一个时代。</p><div class="scenario-tag"><span>随机</span><i></i><span>新大陆</span><span class="difficulty-tag">适合新手</span></div><button class="start-button" id="startBtn"><span><span>继续征途</span><small id="continueLabel">开启新征途</small></span><svg viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg></button><button class="new-game-button" id="newGameBtn">选择新旅程</button><div class="welcome-footer"><span>文明时代：烽火 · 1.0</span><div><button id="welcomeAbout">关于本作</button><i></i><button id="welcomeCommunity">社区</button><i></i><button id="welcomeHelp">新手指南</button></div></div></div>
+    <header class="cfg-top">
+      <div class="cfg-brand"><i class="cfg-logo">文</i><div><strong>文明时代 · 烽火</strong><small>对局配置</small></div></div>
+      <nav class="cfg-side" aria-label="主菜单">
+        <button id="startBtn" class="active"><span id="continueLabel">开始游戏</span></button>
+        <button id="newGameBtn">新对局</button>
+        <button id="welcomeHelp">新手指南</button>
+        <button id="welcomeAbout">关于本作</button>
+        <button id="welcomeCommunity">社区</button>
+      </nav>
+    </header>
+    <div class="cfg-body">
+      <div class="cfg-panel" id="welcomeConfig"></div>
+    </div>
   </section>
   <div class="modal-layer" id="modalLayer" hidden><div id="modalContent"></div></div>
   <div class="toast-host" id="toastHost" aria-live="polite"></div>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=20261212b"></script>
 </body>
 </html>

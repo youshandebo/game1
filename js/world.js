@@ -46,15 +46,37 @@ function centroid(poly){
  if(Math.abs(area)<1e-6)return poly.length?{x:poly.reduce((s,p)=>s+p.x,0)/poly.length,y:poly.reduce((s,p)=>s+p.y,0)/poly.length}:null;
  return {x:cx/(3*area),y:cy/(3*area)};
 }
-function generateSites(rng){
- const sites=[],ox=rng()*40,oy=rng()*40;let row=0;
- for(let y=44;y<=956;y+=96){for(let x=38;x<=1462;x+=104){
-  const px=x+(row%2?52:0)+(rng()-.5)*62,py=y+(rng()-.5)*58;
-  const nx=(px-750)/705,ny=(py-500)/455,edge=1-nx*nx-ny*ny;
-  const n=terrainNoise(px/190+ox,py/195+oy);
-  sites.push({x:px,y:py,land:edge+n*.6>.4});
- }row++;}
+function generateSites(rng,size){
+ const sites=[],ox=rng()*40,oy=rng()*40,wx=rng()*40,wy=rng()*40;
+ const target={s:112,m:168,l:236}[size]||168;let guard=0;
+ while(sites.length<target&&guard++<8000){
+  let best=null,bd=-1;
+  for(let k=0;k<14;k++){
+   const c={x:56+rng()*1388,y:46+rng()*908};
+   let d=Infinity;for(const s of sites)d=Math.min(d,Math.hypot(s.x-c.x,s.y-c.y));
+   if(d>bd){bd=d;best=c;}
+  }
+  if(best)sites.push(best);
+ }
+ for(const s of sites){
+  const u=s.x/230+wx,v=s.y/230+wy;
+  const qx=s.x+(noise(u,v)-.5)*190,qy=s.y+(noise(v+7.3,u+2.1)-.5)*190;
+  const nx=(qx-750)/700,ny=(qy-500)/450,edge=1-nx*nx-ny*ny;
+  const n=terrainNoise(s.x/165+ox,s.y/170+oy);
+  s.land=edge+(n-.5)*1.55>.3;
+ }
  return sites;
+}
+function forceIslands(sites,rng){
+ const land=sites.filter(s=>s.land);
+ const far=sites.filter(s=>!s.land&&s.x>150&&s.x<1350&&s.y>130&&s.y<870&&land.every(l=>Math.hypot(l.x-s.x,l.y-s.y)>165));
+ const count=1+Math.floor(rng()*3);
+ for(let k=0;k<count&&far.length;k++){
+  const c=far[Math.floor(rng()*far.length)];
+  const group=[c,...far.filter(s=>s!==c&&Math.hypot(s.x-c.x,s.y-c.y)<140).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y)).slice(0,1+Math.floor(rng()*2))];
+  group.forEach(s=>{s.land=true});
+  for(const s of group){const i=far.indexOf(s);if(i>=0)far.splice(i,1);}
+ }
 }
 function snap(poly,registry){
  const out=[];
@@ -78,10 +100,11 @@ function edgePoints(e){
  return pts;
 }
 const round=p=>`${Math.round(p.x)},${Math.round(p.y)}`;
-export function generateWorld(input='1936',attempt=0){
+export function generateWorld(input='1936',attempt=0,size='m'){
  const seed=seedFromUser(input),rng=createRng(seed);
- const sites=generateSites(rng);
- for(let it=0;it<3;it++){const polys=cells(sites);sites.forEach((s,i)=>{const c=centroid(polys[i]);if(c){s.x=c.x;s.y=c.y;}});}
+ const sites=generateSites(rng,size);
+ forceIslands(sites,rng);
+ for(let it=0;it<1;it++){const polys=cells(sites);sites.forEach((s,i)=>{const c=centroid(polys[i]);if(c){s.x=c.x;s.y=c.y;}});}
  const polys=cells(sites);
  const registry=[];
  const snapped=sites.map((s,i)=>s.land? snap(polys[i],registry):[]);
@@ -109,14 +132,24 @@ export function generateWorld(input='1936',attempt=0){
  const seen=new Set(),components=[];
  for(const id of ids){if(seen.has(id))continue;const queue=[id],group=[];seen.add(id);while(queue.length){const i=queue.pop();group.push(i);for(const n of neighbors.get(i)){if(!seen.has(n)){seen.add(n);queue.push(n);}}}components.push(group);}
  components.sort((a,b)=>b.length-a.length);
- const keep=components[0]?components[0].slice().sort((a,b)=>a-b):[];
- if(keep.length<58&&attempt<6)return generateWorld(`${hashSeed(seed+':'+attempt)%99999}`,attempt+1);
+ const main=components[0]?components[0].slice():[];
+ const islands=components.slice(1).filter(c=>c.length>=1&&c.length<=9).slice(0,5);
+ if((!islands.length||main.length+islands.reduce((s,c)=>s+c.length,0)<50)&&attempt<8)return generateWorld(`${hashSeed(seed+':'+attempt)%99999}`,attempt+1,size);
+ const keep=[...main,...islands.flat()].sort((a,b)=>a-b);
+ const islandOf=new Set(islands.flat());
  const index=new Map(keep.map((old,i)=>[old,i]));
- const remap=keep.map((old,i)=>{const c=centroid(polys[old])||sites[old];return {old,id:i,cx:Math.round(c.x),cy:Math.round(c.y),neighbors:neighbors.get(old).filter(n=>index.has(n)).map(n=>index.get(n))};});
- const capitals=[remap[Math.floor(rng()*remap.length)]];
+ const remap=keep.map((old,i)=>{const c=centroid(polys[old])||sites[old];return {old,id:i,cx:Math.round(c.x),cy:Math.round(c.y),island:islandOf.has(old),neighbors:neighbors.get(old).filter(n=>index.has(n)).map(n=>index.get(n))};});
+ const lanes=[];
+ for(const isl of islands){
+  let best=null,bd=Infinity;
+  for(const i of isl){const a=remap[index.get(i)];if(!a)continue;for(const j of main){const b=remap[index.get(j)];if(!b)continue;const d=Math.hypot(a.cx-b.cx,a.cy-b.cy);if(d<bd){bd=d;best=[a,b];}}}
+  if(best){best[0].neighbors.push(best[1].id);best[1].neighbors.push(best[0].id);lanes.push({a:best[0].id,b:best[1].id,x1:best[0].cx,y1:best[0].cy,x2:best[1].cx,y2:best[1].cy});}
+ }
+ const capitals=[remap.filter(p=>!p.island)[Math.floor(rng()*remap.filter(p=>!p.island).length)]];
  while(capitals.length<6){
   let best=null,bestScore=-1;
-  for(const p of remap){if(capitals.includes(p))continue;let d=Infinity;for(const c of capitals)d=Math.min(d,Math.hypot(p.cx-c.cx,p.cy-c.cy));const score=d*(p.neighbors.length>=3?1:.72);if(score>bestScore){bestScore=score;best=p;}}
+  for(const p of remap){if(p.island||capitals.includes(p))continue;let d=Infinity;for(const c of capitals)d=Math.min(d,Math.hypot(p.cx-c.cx,p.cy-c.cy));const score=d*(p.neighbors.length>=3?1:.72);if(score>bestScore){bestScore=score;best=p;}}
+  if(!best)break;
   capitals.push(best);
  }
  const dist=new Array(remap.length).fill(Infinity),queue=[];
@@ -132,7 +165,7 @@ export function generateWorld(input='1936',attempt=0){
    id:p.id,name:`${prefix[(p.old+p.id)%prefix.length]}${suffix[(p.old+p.id*3)%suffix.length]}`,
    path:'',owner:isCapital?nation.id:'WILD',nation:isCapital?nation.name:WILD_NAME,nationCode:isCapital?nation.id:'WILD',color:isCapital?nation.color:WILD_COLOR,
    cx:p.cx,cy:p.cy,neighbors:p.neighbors,capital:isCapital,
-   army:isCapital?62+Math.floor(rng()*18):Math.max(20,Math.min(120,Math.round(18+13*dist[p.id]+rng()*10))),
+   army:isCapital?62+Math.floor(rng()*18):Math.max(6,Math.min(34,Math.round(5+5*dist[p.id]+rng()*8))),
    population:isCapital?320+Math.floor(rng()*140):180+Math.floor(rng()*260),
    baseIncome:isCapital?6+Math.floor(rng()*3):2+Math.floor(rng()*4),
    farm:1,industry:1,wall:isCapital?1:0,happiness:94,unrest:false,
@@ -164,5 +197,5 @@ export function generateWorld(input='1936',attempt=0){
  const startX=Math.floor(xMin-30),startY=Math.floor(yMin-30),width=Math.ceil(xMax-xMin+60),height=Math.ceil(yMax-yMin+60);
  const points=provinces.slice().sort((a,b)=>(a.cx+b.cy*2)-(b.cx+b.cy*2));
  for(let i=0;i<points.length;i+=7){const l=LANDMARKS[(i/7|0)%LANDMARKS.length];points[i].landmark={...l,explored:false};if(l.id==='gold')points[i].baseIncome+=2;if(l.id==='farm')points[i].population+=80;if(l.id==='fort'){points[i].wall=2;points[i].terrain='山地';}}
- return {seed,type:'fantasy',title:'星辰新大陆',width,height,startX,startY,regionCols:1,provinces,nations,edges,coast,startYear:1936,color:'#0d1b26'};
+ return {seed,type:'fantasy',title:'星辰新大陆',width,height,startX,startY,regionCols:1,provinces,nations,edges,coast,lanes,startYear:1936,color:'#0d1b26'};
 }

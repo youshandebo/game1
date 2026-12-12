@@ -1,4 +1,4 @@
-import {seasonOf} from './seasons.js';
+import {seasonOf} from './seasons.js?v=20261212b';
 export function seasonNotice(game){const s=seasonOf(game);return `<div class="season-note"><i>${s.icon}</i><div><strong>${s.name}</strong><small>${s.text}</small></div><span>${Math.floor(game.day)} 天</span></div>`}
 export function storyQuest(g){
  const own=g.map.provinces.filter(p=>p.owner===g.player),discovered=own.filter(p=>p.landmark?.explored).length;
